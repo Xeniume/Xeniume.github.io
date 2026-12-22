@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#192a3d"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/uploads/images/public/avatar.jpg">
+  <link rel="icon" type="image/png" sizes="32x32" href="/uploads/images/public/avatar.jpg">
+  <link rel="icon" type="image/png" sizes="16x16" href="/uploads/images/public/avatar.jpg">
+  <link rel="mask-icon" href="/uploads/images/public/avatar.jpg" color="#192a3d">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css" integrity="sha256-4Lad8m4ZWW1Lgb9+sMVLYEfnIh7BjV1NQMEe79Pviks=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.css" integrity="sha256-mdaMxrItEW6hMIVJJNPKuX0B7KCSJQVEv3mVY4N2we4=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pace/1.2.4/themes/silver/pace-theme-minimal.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pace/1.2.4/pace.min.js" integrity="sha256-gqd7YTjg/BtfqWSwsJOvndl0Bxc8gFImLEkXQT8+qj0=" crossorigin="anonymous" defer></script>
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"blog.xeniu.me","root":"/","images":"/images","scheme":"Muse","darkmode":false,"version":"8.29.1","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"hide","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"base16/solarized-light","dark":"base16/solarized-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":true,"style":"mac"},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#58bdac","save":"auto"},"mediumzoom":false,"pangu":true,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":true,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"prism":false,"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"},"path":"/search.json","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false,"trigger":"auto"}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="1. 前情提要 在 MacBookPro16,1 上装了 NixOS (并抛弃 macOS), 使用 KaiT2en-NixOS. Touch ID 很舒服, DSP 很舒服, 什么都很舒服 (赞美 Deqrocks), 但一直出现扬声器爆音的问题. 今天晚上终于他妈的找出根因了.">
+<meta property="og:type" content="article">
+<meta property="og:title" content="MacBookPro16,1 NixOS (with KaiT2en) 音频 XRUN (Underrun) 排查及修锅">
+<meta property="og:url" content="https://blog.xeniu.me/p/3524d1bd/">
+<meta property="og:site_name" content="螘穴">
+<meta property="og:description" content="1. 前情提要 在 MacBookPro16,1 上装了 NixOS (并抛弃 macOS), 使用 KaiT2en-NixOS. Touch ID 很舒服, DSP 很舒服, 什么都很舒服 (赞美 Deqrocks), 但一直出现扬声器爆音的问题. 今天晚上终于他妈的找出根因了.">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-20T21:47:10.000Z">
+<meta property="article:modified_time" content="2026-12-22T13:13:50.742Z">
+<meta property="article:author" content="Xeniume">
+<meta property="article:tag" content="CPU">
+<meta property="article:tag" content="Denormalized Numbers">
+<meta property="article:tag" content="KaiT2en">
+<meta property="article:tag" content="Nix">
+<meta property="article:tag" content="NixOS">
+<meta property="article:tag" content="PipeWire">
+<meta property="article:tag" content="T2 Mac">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://blog.xeniu.me/p/3524d1bd/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://blog.xeniu.me/p/3524d1bd/","path":"p/3524d1bd/","title":"MacBookPro16,1 NixOS (with KaiT2en) 音频 XRUN (Underrun) 排查及修锅"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>MacBookPro16,1 NixOS (with KaiT2en) 音频 XRUN (Underrun) 排查及修锅 | 螘穴</title>
+  
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.umd.js" integrity="sha256-QnJV4HT5r8i89ovZGRD86iynZqHerEbT2xt69vDM36I=" crossorigin="anonymous" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pangu/7.2.1/pangu.umd.js" integrity="sha256-kRsxecBnwG6mULFPe2E6UKnNm8XfDOuDwCOprjLZuX8=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/hexo-generator-searchdb/1.5.0/search.js" integrity="sha256-xFC6PJ82SL9b3WkGjFavNiA9gm5z6UBxWPiu4CYjptg=" crossorigin="anonymous" defer></script>
+<script src="/js/third-party/search/local-search.js" defer></script>
+
+
+
+  <script class="next-config" data-name="wavedrom" type="application/json">{"enable":true,"js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/wavedrom/3.6.2/wavedrom.min.js","integrity":"sha256-3hPWxTqi1K1sjmlESiOTH6lfGwYmz8/SFqoAcPxrjwg="}}</script>
+  <script class="next-config" data-name="wavedrom_skin" type="application/json">{"enable":true,"js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/wavedrom/3.6.2/skins/default.js","integrity":"sha256-bUKjUpel+qLgflZd3EfdbhIorwRYgSkaZKM2s/Bi0VI="}}</script>
+  <script src="/js/third-party/tags/wavedrom.js" defer></script>
+
+  <script src="/js/third-party/fancybox.js" defer></script>
+
+  <script src="/js/third-party/pace.js" defer></script>
+
+
+  
+  <script async src="https://busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script>
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">true</script><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.18.4/katex.min.css" integrity="sha256-GAwtd9Q019pR1mJcUKlk1P1v29ubyHlqCgFsMMSZMfs=" crossorigin="anonymous">
+
+
+<link rel="stylesheet" href="https://fastly.jsdelivr.net/npm/@callmebill/lxgw-wenkai-web@latest/style.css" />
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+<!-- hexo injector head_end start -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.12.0/dist/katex.min.css">
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/hexo-math@4.0.0/dist/style.css">
+<!-- hexo injector head_end end --><link rel="alternate" href="/atom.xml" title="螘穴" type="application/atom+xml">
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-search popup-trigger" aria-label="搜索" role="button">
+      <i class="fa fa-search fa-fw fa-lg"></i>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">螘穴</p>
+      <i class="logo-line"></i>
+    </a>
+      <p class="site-subtitle" itemprop="description">心向往之，便是佳园。</p>
+  </div>
+
+  <div class="site-nav-toggle" aria-label="切换导航栏" role="button">
+      <i class="fa fa-ellipsis fa-fw fa-lg"></i>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>标签</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>分类</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>归档</a></li>
+      <li class="menu-item menu-item-search">
+        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>搜索
+        </a>
+      </li>
+  </ul>
+</nav>
+
+
+
+  
+  <template id="search-popup-template"><div class="search-pop-overlay">
+    <div class="popup search-popup">
+      <div class="search-header">
+        <span class="search-icon">
+          <i class="fa fa-search"></i>
+        </span>
+        <div class="search-input-container">
+          <input autocomplete="off" autocapitalize="off" maxlength="80"
+                placeholder="搜索..." spellcheck="false"
+                type="search" class="search-input">
+        </div>
+        <span class="popup-btn-close" role="button">
+          <i class="fa fa-times-circle"></i>
+        </span>
+      </div>
+      <div class="search-result-container">
+        <div class="search-result-icon">
+          <i class="fa fa-spinner fa-pulse fa-5x"></i>
+        </div>
+      </div>
+    </div>
+  </div></template>
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E5%89%8D%E6%83%85%E6%8F%90%E8%A6%81"><span class="nav-number">1.</span> <span class="nav-text">1. 前情提要</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-%E6%89%BE%E9%94%85"><span class="nav-number">2.</span> <span class="nav-text">2. 找锅</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#2-1-%E6%97%A9%E6%9C%9F%E5%B0%9D%E8%AF%95-%E6%97%A0%E6%95%88%E4%B8%94%E5%BD%93%E5%9C%BA%E7%BF%BB%E8%BD%A6"><span class="nav-number">2.1.</span> <span class="nav-text">2.1. 早期尝试 (无效且当场翻车)</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-2-%E6%8E%A7%E5%88%B6%E5%8F%98%E9%87%8F-FA-%E2%99%82"><span class="nav-number">2.2.</span> <span class="nav-text">2.2. 控制变量 FA ♂</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-3-%E5%85%A8%E9%9B%B6%E9%9D%99%E9%9F%B3%E6%B5%81%E4%BF%9D%E6%B4%BB%E5%8F%91%E7%8E%B0%E5%8F%8D%E5%B8%B8"><span class="nav-number">2.3.</span> <span class="nav-text">2.3. 全零静音流保活发现反常</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-4-%E7%9E%AA%E5%87%BA-Denormals-CPU-%E9%99%8D%E9%A2%91"><span class="nav-number">2.4.</span> <span class="nav-text">2.4. 瞪出 Denormals &amp; CPU 降频</span></a><ol class="nav-child"><li class="nav-item nav-level-4"><a class="nav-link" href="#2-4-1-%E8%AF%95%E8%AF%95%E7%9C%8B-Brown-Noise"><span class="nav-number">2.4.1.</span> <span class="nav-text">2.4.1. 试试看 Brown Noise</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#2-4-2-%E5%88%87%E6%8D%A2-Power-Profiles"><span class="nav-number">2.4.2.</span> <span class="nav-text">2.4.2. 切换 Power Profiles</span></a></li></ol></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-5-%E5%AF%84%E5%AD%98%E5%99%A8%E5%8F%96%E8%AF%81"><span class="nav-number">2.5.</span> <span class="nav-text">2.5. 寄存器取证</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-6-%E6%A0%B9%E5%9B%A0"><span class="nav-number">2.6.</span> <span class="nav-text">2.6. 根因</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88"><span class="nav-number">3.</span> <span class="nav-text">3. 解决方案</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#3-1-Workaround-%E5%90%8E%E5%8F%B0%E5%99%AA%E5%A3%B0%E4%BF%9D%E6%B4%BB-%E5%B7%B2%E9%80%80%E5%BD%B9"><span class="nav-number">3.1.</span> <span class="nav-text">3.1. Workaround: 后台噪声保活 (已退役)</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-2-Final-Solution-%E8%BF%90%E8%A1%8C%E6%97%B6%E5%AF%84%E5%AD%98%E5%99%A8%E6%B3%A8%E5%85%A5"><span class="nav-number">3.2.</span> <span class="nav-text">3.2. Final Solution: 运行时寄存器注入</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E9%AA%8C%E8%AF%81%E7%BB%93%E6%9E%9C-%E6%95%B0%E6%8D%AE%E5%AF%B9%E6%AF%94"><span class="nav-number">4.</span> <span class="nav-text">4. 验证结果 &amp; 数据对比</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#4-1-%E9%AA%8C%E8%AF%81%E5%AF%84%E5%AD%98%E5%99%A8"><span class="nav-number">4.1.</span> <span class="nav-text">4.1. 验证寄存器</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-2-pw-top-%E5%AF%B9%E6%AF%94"><span class="nav-number">4.2.</span> <span class="nav-text">4.2. pw-top 对比</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-3-%E6%9C%80%E7%BB%88%E7%8A%B6%E6%80%81"><span class="nav-number">4.3.</span> <span class="nav-text">4.3. 最终状态</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E5%93%A6%E7%89%9B%E9%80%BC"><span class="nav-number">5.</span> <span class="nav-text">5. 哦牛逼</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+    <img class="site-author-image" itemprop="image" alt="Xeniume"
+      src="/uploads/images/public/avatar.jpg">
+  <p class="site-author-name" itemprop="name">Xeniume</p>
+  <div class="site-description" itemprop="description">Xeniume's Blog</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">4</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+          <a href="/categories/">
+        <span class="site-state-item-count">3</span>
+        <span class="site-state-item-name">分类</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">11</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author animated">
+      <span class="links-of-author-item">
+        <a href="https://xeniu.me/" title="Nav → https:&#x2F;&#x2F;xeniu.me" rel="noopener me" target="_blank"><i class="fas fa-house fa-fw"></i></a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="https://github.com/Xeniume" title="GitHub → https:&#x2F;&#x2F;github.com&#x2F;Xeniume" rel="noopener me" target="_blank"><i class="fab fa-github fa-fw"></i></a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="mailto:ohmyxeniume@gmail.com" title="E-Mail → mailto:ohmyxeniume@gmail.com" rel="noopener me" target="_blank"><i class="fa fa-envelope fa-fw"></i></a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="/atom.xml" title="Feed → &#x2F;atom.xml" rel="noopener me"><i class="fa fa-rss fa-fw"></i></a>
+      </span>
+  </div>
+  <div class="cc-license animated" itemprop="license">
+    <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" class="cc-opacity" rel="noopener" target="_blank"><img src="https://cdnjs.cloudflare.com/ajax/libs/creativecommons-vocabulary/2020.11.3/assets/license_badges/big/by_nc_sa.svg" alt="Creative Commons"></a>
+  </div>
+
+        </div>
+      </div>
+        <div class="back-to-top animated" role="button" aria-label="返回顶部">
+          <i class="fa fa-arrow-up"></i>
+          <span>0%</span>
+        </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://blog.xeniu.me/p/3524d1bd/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/uploads/images/public/avatar.jpg">
+      <meta itemprop="name" content="Xeniume">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="螘穴">
+      <meta itemprop="description" content="Xeniume's Blog">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="MacBookPro16,1 NixOS (with KaiT2en) 音频 XRUN (Underrun) 排查及修锅 | 螘穴">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          MacBookPro16,1 NixOS (with KaiT2en) 音频 XRUN (Underrun) 排查及修锅
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2026-12-21 05:47:10" itemprop="dateCreated datePublished" datetime="2026-12-21T05:47:10+08:00">2026-12-21</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar-check"></i>
+      </span>
+      <span class="post-meta-item-text">更新于</span>
+      <time title="修改时间：2026-12-22 21:13:50" itemprop="dateModified" datetime="2026-12-22T21:13:50+08:00">2026-12-22</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">分类于</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/Tech-%E6%8A%80%E6%9C%AF/" itemprop="url" rel="index"><span itemprop="name">Tech | 技术</span></a>
+        </span>
+          ，
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/Tech-%E6%8A%80%E6%9C%AF/Troubleshooting-%E4%BF%AE%E9%94%85/" itemprop="url" rel="index"><span itemprop="name">Troubleshooting | 修锅</span></a>
+        </span>
+    </span>
+
+  
+    <span class="post-meta-item" title="阅读次数" id="busuanzi_container_page_pv">
+      <span class="post-meta-item-icon">
+        <i class="far fa-eye"></i>
+      </span>
+      <span class="post-meta-item-text">阅读次数：</span>
+      <span id="busuanzi_value_page_pv"></span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><h2 id="1-前情提要"><a class="header-anchor" href="#1-前情提要"></a>1. 前情提要</h2>
+<p>在 MacBookPro16,1 上装了 NixOS (并抛弃 macOS), 使用 <a target="_blank" rel="noopener" href="https://github.com/LukeChannings/KaiT2en-NixOS">KaiT2en-NixOS</a>.</p>
+<p>Touch ID 很舒服, DSP 很舒服, 什么都很舒服 (赞美 <a target="_blank" rel="noopener" href="https://github.com/deqrocks">Deqrocks</a>), 但一直出现扬声器爆音的问题.</p>
+<p>今天晚上终于他妈的找出根因了.</p>
+<span id="more"></span>
+<h2 id="2-找锅"><a class="header-anchor" href="#2-找锅"></a>2. 找锅</h2>
+<p>正常播放音频时 (<code>R</code> 态), DSP 节点 (<code>effect_output.t2-161-speakers</code>, 由 <code>filter-chain</code> 驱动) <code>BUSY</code> 耗时约 <code>8.5ms</code>(在 <code>QUANT = 2048, RATE = 48000</code> 即 <code>42.7ms</code> 周期内 <code>B/Q ~= 0.20</code>), 音色正常且 <code>ERR</code> (XRUN 计数) 不增长.</p>
+<p>一旦停止或暂停任何音频播放, 在流从 <code>R</code> 态切到 <code>I</code> 态直到 5 秒后进入 <code>S</code> 态的过渡期内, 输出节点 <code>alsa_output.hw_t2-16_1_0</code> 连续爆出 10~60 次 Underrun, 一阵噼里啪啦.</p>
+<h3 id="2-1-早期尝试-无效且当场翻车"><a class="header-anchor" href="#2-1-早期尝试-无效且当场翻车"></a>2.1. 早期尝试 (无效且当场翻车)</h3>
+<ul class="lvl-0">
+<li class="lvl-2">
+<p><strong>关闭声卡硬件休眠</strong>: 在 TLP 中设置 <code>SOUND_POWER_SAVE = 0</code> -&gt; 照炸不误;</p>
+</li>
+<li class="lvl-2">
+<p><strong>缩小缓冲周期</strong>: 锁定 <code>QUANT = 512, RATE = 48000</code> -&gt; 适得其反, 缓冲被砍半, 暂停后炸得更快;</p>
+</li>
+<li class="lvl-2">
+<p><strong>禁用节点休眠与修改 ALSA 调度</strong>: 设置 <code>session.suspend-timeout-seconds = 0</code> 并对 <code>alsa_output.hw_t2-16_1_0</code> 启用 <code>api.alsa.disable-tsched = true</code> 和 <code>headroom = 1024</code> -&gt; 触发 PipeWire ALSA 算术 Bug, 得到 <code>QUANT = 1</code>, 当场哑火;</p>
+</li>
+<li class="lvl-2">
+<p>上述三者都是 Gemini 拉的屎, 不知道在干什么. 所以还是要自己动手.</p>
+</li>
+</ul>
+<h3 id="2-2-控制变量-FA-♂"><a class="header-anchor" href="#2-2-控制变量-FA-♂"></a>2.2. 控制变量 FA ♂</h3>
+<p>直连, <code>pw-play --target=alsa_output.hw_t2-16_1_0</code> 绕过 DSP 直连声卡播放并停止, <code>ERR</code> 恒为 <code>0</code>.<br>
+所以锅不是 <code>snd-apple-t2</code> 驱动的; 故怀疑 DSP.</p>
+<h3 id="2-3-全零静音流保活发现反常"><a class="header-anchor" href="#2-3-全零静音流保活发现反常"></a>2.3. 全零静音流保活发现反常</h3>
+<p>为了阻止 DSP 在停播后切换状态, 尝试在后台用 <code>pw-cat</code> 播放 <code>/dev/zero</code> 作为全零静音流进行保活, 结果观察到一个反直觉的现象:</p>
+<ul class="lvl-0">
+<li class="lvl-2">
+<p><strong>播放正经音乐时</strong>: DSP 的 <code>BUSY</code> 耗时仅为 <code>8.5ms</code>;</p>
+</li>
+<li class="lvl-2">
+<p><strong>播放 <code>/dev/zero</code> 时</strong>: <code>BUSY</code> 反而暴涨, 持续 Underrun.</p>
+</li>
+</ul>
+<h3 id="2-4-瞪出-Denormals-CPU-降频"><a class="header-anchor" href="#2-4-瞪出-Denormals-CPU-降频"></a>2.4. 瞪出 Denormals &amp; CPU 降频</h3>
+<p>惊讶地注意到, 算 <code>0</code> 比算音乐慢;<br>
+接着注意到, 我刚刚配了 Power Profiles;<br>
+联想到 DSP 中有一车 <code>bq_raw</code> IIR 滤波器套在一起.</p>
+<h4 id="2-4-1-试试看-Brown-Noise"><a class="header-anchor" href="#2-4-1-试试看-Brown-Noise"></a>2.4.1. 试试看 Brown Noise</h4>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">sox -n -t raw -r 48000 -b 16 -c 2 -e signed-integer - synth brownnoise vol 0.00003 | pw-cat --playback --raw --rate=48000 --channels=2 --format=s16 --properties=<span class="string">&quot;media.role=Background&quot;</span> -</span><br></pre></td></tr></table></figure>
+<p><code>BUSY</code> 从 <code>20.2ms</code> 跌回 <code>8.8ms</code>, <code>ERR</code> 保持为 <code>0</code>.<br>
+一旦掐断噪声, <code>BUSY</code> 飙升并立刻 Underrun.</p>
+<h4 id="2-4-2-切换-Power-Profiles"><a class="header-anchor" href="#2-4-2-切换-Power-Profiles"></a>2.4.2. 切换 Power Profiles</h4>
+<ul class="lvl-0">
+<li class="lvl-2">
+<p><strong>Performance</strong>: 播放中 <code>BUSY = 2.0ms</code>; 暂停后 <code>BUSY</code> 膨胀 6.55 倍至 <code>13.1ms</code>.</p>
+</li>
+<li class="lvl-2">
+<p><strong>Balanced</strong>: 播放中 <code>BUSY = 8.6ms</code>; 暂停后 <code>BUSY</code> 膨胀 6.21 倍至 <code>53.4ms</code> (<code>&gt; 42.7ms, B/Q = 1.25</code>), 触发 Underrun.</p>
+</li>
+</ul>
+<p>有什么操作, 在不同 CPU 主频下都造成的时间复杂度增加, 且和 <code>0</code> 相关?<br>
+<a target="_blank" rel="noopener" href="https://en.wikipedia.org/wiki/Subnormal_number">IEEE 754 Denormalized Numbers</a> (下文简称 denormals) 的运算 (进入舒适区).</p>
+<h3 id="2-5-寄存器取证"><a class="header-anchor" href="#2-5-寄存器取证"></a>2.5. 寄存器取证</h3>
+<p>检查运行中音频线程的 <code>MXCSR</code> 寄存器:</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">PW_PID=$(pgrep -u $(<span class="built_in">id</span> -u) -x pipewire)</span><br><span class="line"><span class="built_in">sudo</span> nix-shell -p gdb --run <span class="string">&quot;gdb -batch -p <span class="variable">$PW_PID</span> -ex &#x27;thread apply all info registers mxcsr&#x27;&quot;</span></span><br></pre></td></tr></table></figure>
+<p>实时音频处理线程 <code>data-loop.0</code> 中:</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">Thread 4 (Thread ... &quot;data-loop.0&quot;):</span><br><span class="line">mxcsr          0x1fb2              [ DE UE PE IM DM ZM OM UM PM ]</span><br></pre></td></tr></table></figure>
+<p><code>0x1fb2 = 0b0001_1111_1011_0010</code>.<br>
+有 <code>DE</code> (Denormal Operand Exception, bit 1) 与 <code>UE</code> (Underflow Exception, bit 4) 的 Sticky Flags 被置 <code>1</code>;<br>
+且 <code>FZ</code> (Flush to Zero, bit 15) 与 <code>DAZ</code> (Denormals Are Zero, bit 6) 的 Control Bits 全为 <code>0</code>.</p>
+<h3 id="2-6-根因"><a class="header-anchor" href="#2-6-根因"></a>2.6. 根因</h3>
+<p>很显然了.</p>
+<p>DSP 中串并联了一车 (78 个) 递归的 <code>bq_raw</code> IIR 滤波器. 当音频停止播放 (输入样本归为 <code>0.0</code>) 时, 滤波器内部历史状态值呈指数级衰减, 进入 denormals 范围.</p>
+<p>由于 PipeWire 音频处理线程未开启 <code>FZ</code> 与 <code>DAZ</code> 标志, CPU 在计算 denormals 乘法时被迫调用微码, 导致单次滤波计算耗时暴涨 6 倍以上.</p>
+<p>在 <code>Balanced</code> 下, CPU 降频 (相比于 <code>Performance</code>, wall clock 拉长约 4 倍). 在低主频下硬算因 denormals 膨胀 6 倍的 DSP 滤波链, 总耗时超出 <code>42.7ms</code> 的硬件中断周期死线, 导致 <code>alsa_output.hw_t2-16_1_0</code> 在进入休眠前的过渡期内连续发生 Underrun.</p>
+<h2 id="3-解决方案"><a class="header-anchor" href="#3-解决方案"></a>3. 解决方案</h2>
+<h3 id="3-1-Workaround-后台噪声保活-已退役"><a class="header-anchor" href="#3-1-Workaround-后台噪声保活-已退役"></a>3.1. Workaround: 后台噪声保活 (已退役)</h3>
+<p>通过 systemd user service 在后台持续向 DSP 灌注微弱 brown noise, 把 IIR 滤波器内部状态强行托在 denormals 边界之上:</p>
+<figure class="highlight nix"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><span class="line">&#123;pkgs, ...&#125;: &#123;</span><br><span class="line">  <span class="attr">systemd.user.services.pipewire-fuck-up-denormals-xruns</span> <span class="operator">=</span> &#123;</span><br><span class="line">    <span class="attr">description</span> <span class="operator">=</span> <span class="string">&quot;Prevent PipeWire T2 DSP XRUNs Caused by Denormals&quot;</span>;</span><br><span class="line">    <span class="attr">wantedBy</span> <span class="operator">=</span> [<span class="string">&quot;default.target&quot;</span>];</span><br><span class="line">    <span class="attr">requires</span> <span class="operator">=</span> [<span class="string">&quot;pipewire.service&quot;</span>];</span><br><span class="line">    <span class="attr">after</span> <span class="operator">=</span> [<span class="string">&quot;pipewire.service&quot;</span> <span class="string">&quot;wireplumber.service&quot;</span>];</span><br><span class="line">    <span class="attr">partOf</span> <span class="operator">=</span> [<span class="string">&quot;pipewire.service&quot;</span>];</span><br><span class="line">    <span class="attr">serviceConfig</span> <span class="operator">=</span> &#123;</span><br><span class="line">      <span class="attr">ExecStart</span> <span class="operator">=</span> <span class="string">&quot;<span class="subst">$&#123;pkgs.bash&#125;</span>/bin/bash -c &#x27;<span class="subst">$&#123;pkgs.sox&#125;</span>/bin/sox -n -t raw -r 48000 -b 16 -c 2 -e signed-integer - synth brownnoise vol 0.00003 | <span class="subst">$&#123;pkgs.pipewire&#125;</span>/bin/pw-cat --playback --raw --rate=48000 --channels=2 --format=s16 --properties=<span class="char escape_">\&quot;</span>media.role=Background<span class="char escape_">\&quot;</span> -&#x27;&quot;</span>;</span><br><span class="line">      <span class="attr">Restart</span> <span class="operator">=</span> <span class="string">&quot;always&quot;</span>;</span><br><span class="line">      <span class="attr">RestartSec</span> <span class="operator">=</span> <span class="number">2</span>;</span><br><span class="line">    &#125;;</span><br><span class="line">  &#125;;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>这一点都不优雅, 声卡节点永远挂在 <code>R</code> 态下不了班.</p>
+<h3 id="3-2-Final-Solution-运行时寄存器注入"><a class="header-anchor" href="#3-2-Final-Solution-运行时寄存器注入"></a>3.2. Final Solution: 运行时寄存器注入</h3>
+<p>采用 <code>LD_PRELOAD</code> 局部注入一个共享库 <code>libfz.so</code>, 通过构造函数在 <code>pipewire</code> 和 <code>filter-chain</code> 进程起步时直接设置 <code>MXCSR</code> 的 <code>FZ</code> 和 <code>DAZ</code> 寄存器.</p>
+<p>后续 <code>data-loop.0</code> 线程继承父线程的 <code>MXCSR</code> 状态.</p>
+<p>无需 patch 源码或重新编译 PipeWire (需要拉 600 MiB 的不知道什么东西下来).</p>
+<p><strong><code>fz.c</code></strong></p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">#<span class="keyword">include</span> <span class="string">&lt;xmmintrin.h&gt;</span></span></span><br><span class="line"><span class="meta">#<span class="keyword">include</span> <span class="string">&lt;pmmintrin.h&gt;</span></span></span><br><span class="line"></span><br><span class="line">__attribute__((constructor))</span><br><span class="line"><span class="type">static</span> <span class="type">void</span> <span class="title function_">enable_fz_daz</span><span class="params">(<span class="type">void</span>)</span> &#123;</span><br><span class="line">    _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);</span><br><span class="line">    _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p><strong><code>sound.nix</code></strong></p>
+<figure class="highlight nix"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line">&#123;pkgs, ...&#125;: <span class="keyword">let</span></span><br><span class="line">  <span class="attr">libfz</span> <span class="operator">=</span> pkgs.runCommandCC <span class="string">&quot;libfz&quot;</span> &#123;&#125; <span class="string">&#x27;&#x27;</span></span><br><span class="line"><span class="string">    mkdir -p $out/lib</span></span><br><span class="line"><span class="string">    $CC -O2 -Wall -Wextra -s -shared -fPIC <span class="subst">$&#123;.<span class="operator">/</span>fz.c&#125;</span> -o $out/lib/libfz.so</span></span><br><span class="line"><span class="string">  &#x27;&#x27;</span>;</span><br><span class="line"><span class="keyword">in</span> &#123;</span><br><span class="line">  <span class="attr">systemd.user.services.pipewire.environment.LD_PRELOAD</span> <span class="operator">=</span> <span class="string">&quot;<span class="subst">$&#123;libfz&#125;</span>/lib/libfz.so&quot;</span>;</span><br><span class="line">  <span class="attr">systemd.user.services.filter-chain.environment.LD_PRELOAD</span> <span class="operator">=</span> <span class="string">&quot;<span class="subst">$&#123;libfz&#125;</span>/lib/libfz.so&quot;</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<h2 id="4-验证结果-数据对比"><a class="header-anchor" href="#4-验证结果-数据对比"></a>4. 验证结果 &amp; 数据对比</h2>
+<h3 id="4-1-验证寄存器"><a class="header-anchor" href="#4-1-验证寄存器"></a>4.1. 验证寄存器</h3>
+<p>rebuild 后:</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">Thread 4 (Thread ... &quot;data-loop.0&quot;):</span><br><span class="line">mxcsr          0x9ff0              [ UE PE DAZ IM DM ZM OM UM PM FZ ]</span><br></pre></td></tr></table></figure>
+<h3 id="4-2-pw-top-对比"><a class="header-anchor" href="#4-2-pw-top-对比"></a>4.2. <code>pw-top</code> 对比</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">实验阶段与电源策略</th>
+<th style="text-align:left">播放 (<code>R</code> 态) <code>BUSY</code> (<code>B/Q</code>)</th>
+<th style="text-align:left">暂停 (<code>I</code> 态) <code>BUSY</code> (<code>B/Q</code>)</th>
+<th style="text-align:left"><code>ERR</code></th>
+<th style="text-align:left">前面这坨啥意思?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>修复前 (<code>Balanced</code>)</strong></td>
+<td style="text-align:left"><code>8.6ms</code> (<code>0.20</code>)</td>
+<td style="text-align:left"><code>53.4ms</code> (<code>1.25</code>)</td>
+<td style="text-align:left"><code>25</code></td>
+<td style="text-align:left">停播后耗时膨胀 6.21 倍, 突破 42.7ms 死线并爆音</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>修复前 (<code>Performance</code>)</strong></td>
+<td style="text-align:left"><code>2.0ms</code> (<code>0.05</code>)</td>
+<td style="text-align:left"><code>13.1ms</code> (<code>0.31</code>)</td>
+<td style="text-align:left" rowspan="5"><code>0</code></td>
+<td style="text-align:left">耗时膨胀 6.55 倍, 靠高主频硬扛</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>噪声保活 (<code>Balanced</code>)</strong></td>
+<td style="text-align:left"><code>8.6ms</code> (<code>0.20</code>)</td>
+<td style="text-align:left"><code>8.5ms</code> (<code>0.20</code>) (保持 <code>R</code> 态)</td>
+<td style="text-align:left">后台持续灌噪声, 阻止链路进入 <code>I</code>/<code>S</code> 态</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>噪声保活 (<code>Performance</code>)</strong></td>
+<td style="text-align:left"><code>2.0ms</code> (<code>0.05</code>)</td>
+<td style="text-align:left"><code>1.9ms</code> (<code>0.05</code>) (保持 <code>R</code> 态)</td>
+<td style="text-align:left">节点保持 <code>R</code> 态, 无法进入 <code>S</code> 态省电</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong><code>libfz</code> 修复 (<code>Balanced</code>)</strong></td>
+<td style="text-align:left"><code>8.4ms</code> (<code>0.20</code>)</td>
+<td style="text-align:left"><code>8.3ms</code> (<code>0.20</code>)</td>
+<td style="text-align:left"><code>FZ</code> &amp; <code>DAZ</code> 直接把 denormals 拍平, 停播毫无波澜</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong><code>libfz</code> 修复 (<code>Performance</code>)</strong></td>
+<td style="text-align:left"><code>1.9ms</code> (<code>0.05</code>)</td>
+<td style="text-align:left"><code>1.9ms</code> (<code>0.04</code>)</td>
+<td style="text-align:left">同上</td>
+</tr>
+</tbody>
+</table>
+<h3 id="4-3-最终状态"><a class="header-anchor" href="#4-3-最终状态"></a>4.3. 最终状态</h3>
+<p>在任何电源模式下播放与暂停任何音频, <code>effect_output.t2-161-speakers</code> 的 <code>BUSY</code> 耗时稳如老狗, 始终保持在 <code>10ms</code> 内;<br>
+声卡 <code>ERR</code> 恒为 <code>0</code>. 停播 5 秒后顺滑进入 <code>S</code> 态.</p>
+<h2 id="5-哦牛逼"><a class="header-anchor" href="#5-哦牛逼"></a>5. 哦牛逼</h2>
+<p><a target="_blank" rel="noopener" href="https://github.com/PipeWire/pipewire/blob/6acad442cc258a3a352f3424b5318e95c294c28e/src/daemon/pipewire.conf.in#L24">https://github.com/PipeWire/pipewire/blob/6acad442cc258a3a352f3424b5318e95c294c28e/src/daemon/pipewire.conf.in#L24</a></p>
+<figure class="highlight nix"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">&#123;...&#125;: &#123;</span><br><span class="line">  services.pipewire.extraConfig.pipewire.<span class="string">&quot;99-zero-denormals&quot;</span> <span class="operator">=</span> &#123;</span><br><span class="line">    <span class="string">&quot;context.properties&quot;</span> <span class="operator">=</span> &#123;</span><br><span class="line">      <span class="string">&quot;cpu.zero.denormals&quot;</span> <span class="operator">=</span> <span class="literal">true</span>;</span><br><span class="line">    &#125;;</span><br><span class="line">  &#125;;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>但是我很好奇为什么这个特性默认是禁用的.</p>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          
+
+<div class="post-copyright">
+<ul>
+  <li class="post-copyright-author">
+      <strong>本文作者： </strong>Xeniume
+  </li>
+  <li class="post-copyright-link">
+      <strong>本文链接：</strong>
+      <a href="https://blog.xeniu.me/p/3524d1bd/" title="MacBookPro16,1 NixOS (with KaiT2en) 音频 XRUN (Underrun) 排查及修锅">https://blog.xeniu.me/p/3524d1bd/</a>
+  </li>
+  <li class="post-copyright-license">
+      <strong>版权声明： </strong>本博客所有文章除特别声明外，均采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" rel="noopener" target="_blank"><i class="fab fa-fw fa-creative-commons"></i>BY-NC-SA</a> 许可协议。转载请注明出处！
+  </li>
+</ul>
+</div>
+
+          <div class="post-tags">
+              <a href="/tags/Nix/" rel="tag"># Nix</a>
+              <a href="/tags/NixOS/" rel="tag"># NixOS</a>
+              <a href="/tags/T2-Mac/" rel="tag"># T2 Mac</a>
+              <a href="/tags/KaiT2en/" rel="tag"># KaiT2en</a>
+              <a href="/tags/PipeWire/" rel="tag"># PipeWire</a>
+              <a href="/tags/CPU/" rel="tag"># CPU</a>
+              <a href="/tags/Denormalized-Numbers/" rel="tag"># Denormalized Numbers</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/p/5dc9bdcf/" rel="prev" title="解决从 Nixpkgs 26.05 安装 pipx 时 build 失败">
+                  <i class="fa fa-angle-left"></i> 解决从 Nixpkgs 26.05 安装 pipx 时 build 失败
+                </a>
+            </div>
+            <div class="post-nav-item">
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+    
+  
+  <div class="comments giscus-container">
+  </div>
+  
+  
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 2023 – 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">Xeniume</span>
+  </div>
+<div class="busuanzi-count">
+    <span class="post-meta-item" id="busuanzi_container_site_uv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-user"></i>
+      </span>
+      <span class="site-uv" title="总访客量">
+        <span id="busuanzi_value_site_uv"></span>
+      </span>
+    </span>
+    <span class="post-meta-item" id="busuanzi_container_site_pv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-eye"></i>
+      </span>
+      <span class="site-pv" title="总访问量">
+        <span id="busuanzi_value_site_pv"></span>
+      </span>
+    </span>
+</div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="reading-progress-bar"></div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+<script class="next-config" data-name="giscus" type="application/json">{"enable":true,"repo":"Xeniume/Xeniume.github.io","repo_id":"R_kgDON9zYYA","category":"Announcements","category_id":"DIC_kwDON9zYYM4CnN30","mapping":"pathname","strict":0,"reactions_enabled":1,"emit_metadata":0,"theme":"noborder_light","lang":"zh-CN","crossorigin":"anonymous","input_position":"top","loading":"lazy"}</script>
+
+<script>
+document.addEventListener('page:loaded', () => {
+  if (!CONFIG.page.comments) return;
+
+  NexT.utils.loadComments('.giscus-container')
+    .then(() => NexT.utils.getScript('https://giscus.app/client.js', {
+      attributes: {
+        async                   : true,
+        crossOrigin             : 'anonymous',
+        'data-repo'             : CONFIG.giscus.repo,
+        'data-repo-id'          : CONFIG.giscus.repo_id,
+        'data-category'         : CONFIG.giscus.category,
+        'data-category-id'      : CONFIG.giscus.category_id,
+        'data-mapping'          : CONFIG.giscus.mapping,
+        'data-strict'           : CONFIG.giscus.strict,
+        'data-reactions-enabled': CONFIG.giscus.reactions_enabled,
+        'data-emit-metadata'    : CONFIG.giscus.emit_metadata,
+        'data-theme'            : CONFIG.giscus.theme,
+        'data-lang'             : CONFIG.giscus.lang,
+        'data-input-position'   : CONFIG.giscus.input_position,
+        'data-loading'          : CONFIG.giscus.loading
+      },
+      parentNode: document.querySelector('.giscus-container')
+    }));
+});
+</script>
+
+</body>
+</html>
